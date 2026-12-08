@@ -23,8 +23,8 @@ These steps are for macOS. Linux works the same way apart from the disk commands
 
 | | |
 |---|---|
-| Camera | Canon PowerShot **A570 IS**, firmware **1.01A** (1.00E builds too, but is untested) |
-| SD card | Any SD or SDHC card. It will be **erased** if you set up autoboot (step 4B) |
+| Camera | Canon PowerShot **A570 IS** (firmware **1.01A**; 1.00E builds too, untested) or **A530** (firmware **1.00A**) |
+| SD card | A570 IS: any SD or SDHC card. A530: **SD only, 2 GB max** (it has no SDHC support). It will be **erased** if you set up autoboot (step 4B) |
 | Mac | Homebrew, Xcode command line tools (`xcode-select --install`) |
 | Compiler | ARM GCC: `brew install arm-none-eabi-gcc arm-none-eabi-binutils` |
 
@@ -40,14 +40,22 @@ You only need to do this once.
 
 2. Put the card in the camera and turn it on in **playback** mode.
 3. Hold **FUNC/SET**, then press **DISP**.
-4. Read the `Firmware Ver GM1.01A` line. `GM1.01A` means `101a`; `GM1.00E` means `100e`.
+4. Read the `Firmware Ver GM...` line:
+   - A570 IS: `GM1.01A` means `101a`; `GM1.00E` means `100e`.
+   - A530: `GM1.00A` means `100a` (the only version CHDK supports).
 
 ## 3. Build chdk-film
 
 ```bash
 git clone <this repo> chdk-film
 cd chdk-film
+mkdir -p bin        # the repo doesn't ship bin/; make writes its report there
+
+# A570 IS
 make PLATFORM=a570 PLATFORMSUB=101a DISABLE_GCC_VERSION_CHECK=1 fir
+
+# A530
+make PLATFORM=a530 PLATFORMSUB=100a DISABLE_GCC_VERSION_CHECK=1 fir
 ```
 
 The build ends with `Firmware creation completed successfully` and leaves:
@@ -58,7 +66,7 @@ The build ends with `Firmware creation completed successfully` and leaves:
 | `bin/PS.FIR` | the same, packaged for the camera's **Firm Update** menu |
 | `CHDK/` | modules, fonts, language files and scripts CHDK loads at runtime |
 
-> **About the compiler version.** CHDK officially supports GCC 4, 5 and 8–11. Homebrew currently ships a newer GCC, so the build passes `DISABLE_GCC_VERSION_CHECK=1`, and `arm_rules.inc` adds flags that keep CHDK's older C compiling. chdk-film has been run on an A570 built this way. CHDK warns that very new GCCs have produced builds that don't boot on *some* cameras. If yours doesn't start, build with ARM's GCC 10.3 instead ([Arm GNU Toolchain 10.3-2021.10](https://developer.arm.com/downloads/-/gnu-rm)). Put its `bin/` first on your `PATH` and drop `DISABLE_GCC_VERSION_CHECK=1`.
+> **About the compiler version.** CHDK officially supports GCC 4, 5 and 8–11. Homebrew currently ships a newer GCC, so the build passes `DISABLE_GCC_VERSION_CHECK=1`, and `arm_rules.inc` adds flags that keep CHDK's older C compiling. chdk-film has only been run on an A570 IS built this way; the A530 build compiles and links, but hasn't been tried on the camera yet. CHDK warns that very new GCCs have produced builds that don't boot on *some* cameras. If yours doesn't start, build with ARM's GCC 10.3 instead ([Arm GNU Toolchain 10.3-2021.10](https://developer.arm.com/downloads/-/gnu-rm)). Put its `bin/` first on your `PATH` and drop `DISABLE_GCC_VERSION_CHECK=1`.
 
 ## 4. Prepare the SD card
 
@@ -67,7 +75,7 @@ Pick one:
 | | Start-up | Card layout |
 |---|---|---|
 | **A. Firm Update** | MENU → Firm Update every time you turn the camera on | Card as it is (one FAT32 partition is fine) |
-| **B. Autoboot** (recommended) | Starts by itself whenever the card is locked | Card split into two partitions. **Erases the card** |
+| **B. Autoboot** (recommended) | Starts by itself whenever the card is locked | A570 IS: two partitions. A530: one FAT16 partition. **Erases the card** |
 
 ### A. Firm Update
 
@@ -75,12 +83,12 @@ Nothing to prepare. Go to [step 5](#5-install-onto-the-card).
 
 ### B. Autoboot
 
-The A570 can only boot from a small FAT16 partition, so the card gets two:
+The layout depends on the camera:
 
-| Partition | Size | Format | Holds |
-|---|---|---|---|
-| 1 `CHDKBOOT` | 32 MB | FAT16 | what the camera boots |
-| 2 `FILM` | the rest | FAT32 | photos. CHDK switches the camera to this partition once it has loaded |
+| Camera | Layout |
+|---|---|
+| A570 IS | a small FAT16 boot partition plus the rest as FAT32 for photos (CHDK switches to the second partition once loaded) |
+| A530 | **one FAT16 partition** (the A530 has no partition switching and no SDHC, so use a card of 2 GB or less) |
 
 **Back up the card first.** This erases everything on it:
 
@@ -95,6 +103,15 @@ diskutil list
 diskutil info diskN | grep -E 'Protocol|Disk Size'
 ```
 
+#### A570 IS
+
+The camera can only boot from a small FAT16 partition, so the card gets two:
+
+| Partition | Size | Format | Holds |
+|---|---|---|---|
+| 1 `CHDKBOOT` | 32 MB | FAT16 | what the camera boots |
+| 2 `FILM` | the rest | FAT32 | photos. CHDK switches the camera to this partition once it has loaded |
+
 Partition it, replacing `diskN`:
 
 ```bash
@@ -105,13 +122,23 @@ diskutil partitionDisk diskN MBR "MS-DOS FAT16" CHDKBOOT 32M "MS-DOS FAT32" FILM
 
 To restore your old photos, copy the backed-up `DCIM` folder onto **FILM**.
 
+#### A530
+
+Everything on one FAT16 partition. Use a card of 2 GB or less:
+
+```bash
+diskutil partitionDisk diskN MBR "MS-DOS FAT16" FILM R
+```
+
+`diskutil list diskN` should now show a single `DOS_FAT_16 FILM` partition. To restore your old photos, copy the backed-up `DCIM` folder onto **FILM**.
+
 ## 5. Install onto the card
 
 ```bash
 film-tools/install-card.sh
 ```
 
-With no arguments, it copies the build onto `CHDKBOOT` and `FILM` (autoboot layout). For a single-partition card, pass the volume instead:
+With no arguments, it copies the build onto `CHDKBOOT` and `FILM` (A570 IS autoboot layout). For a single-partition card (A530, or any Firm Update card), pass the volume instead:
 
 ```bash
 film-tools/install-card.sh /Volumes/<CARD>
@@ -137,7 +164,7 @@ With layout A, that's it. Repeat this every time you turn the camera on.
 
 ### Turn on autoboot (layout B, once)
 
-The camera boots from `CHDKBOOT` only if that partition's boot sector is marked with `BOOTDISK`. Mark it from the Mac (needs your password). Replace `diskN` with the card's disk from `diskutil list`:
+The camera boots from the first partition only if its boot sector is marked with `BOOTDISK`. That's `CHDKBOOT` on the A570 IS, and the only partition on the A530. Mark it from the Mac (needs your password). Replace `diskN` with the card's disk from `diskutil list`:
 
 ```bash
 sudo film-tools/make-bootable.sh diskN
@@ -152,14 +179,20 @@ Then:
 
 The camera still saves photos to a locked card. The lock only tells it to boot chdk-film.
 
-> **Why not CHDK's "Make card bootable" menu item?** On this two-partition layout it doesn't work. Once chdk-film is running, CHDK has switched the camera to the `FILM` partition, so the menu item marks `FILM` rather than `CHDKBOOT`, and the camera never boots from `FILM`.
+> **Why not CHDK's "Make card bootable" menu item?** On the A570 IS two-partition layout it doesn't work. Once chdk-film is running, CHDK has switched the camera to the `FILM` partition, so the menu item marks `FILM` rather than `CHDKBOOT`, and the camera never boots from `FILM`. On the A530's single partition it would work, but the Mac script does the same thing.
 
 ## 7. Updating
 
 ```bash
 git pull
+
+# A570 IS
 make PLATFORM=a570 PLATFORMSUB=101a DISABLE_GCC_VERSION_CHECK=1 fir
-film-tools/install-card.sh
+# A530
+make PLATFORM=a530 PLATFORMSUB=100a DISABLE_GCC_VERSION_CHECK=1 fir
+
+film-tools/install-card.sh          # A570 IS two-partition card
+film-tools/install-card.sh /Volumes/FILM   # A530 single-partition card
 ```
 
 Your settings and photos stay. On an autoboot card you don't need to run `make-bootable.sh` again: copying files doesn't touch the boot sector. Lock the card and power on.
@@ -173,7 +206,7 @@ Use **P** mode. Auto mode ignores the camera colour setting each film relies on.
 | **Print** | film picker: ◀▶ film, ▲▼ grain, SET grain size, DISP RAW. Print again to go back |
 | **Print, then MENU** | full settings: film, grain, vignette, RAW, camera colour, badge, blink light, and **All CHDK settings** |
 | Top of screen | `● PORTRA G3 DNG \| 87% 29.2G` – film, grain, RAW, battery, free card space |
-| Blue Print light | blinks while a shot develops, faster as it finishes (about 1–2 s per shot) |
+| Blue Print light | blinks while a shot develops, faster as it finishes (about 1–2 s per shot on the A570 IS, a little longer on the A530) |
 
 RAW files (DNG or CRW) are saved **before** the film look is applied, so they stay clean. Only the JPEG gets the film.
 
@@ -187,7 +220,9 @@ See [README.md](README.md) for the film stocks and how the processing works.
 | **Firm Update** isn't in the menu | The camera must be in **playback** mode, and `PS.FIR` must be in the root of the card it booted from. On the autoboot layout, that's `CHDKBOOT` |
 | Locked card doesn't autoboot | Run `sudo film-tools/make-bootable.sh diskN` (step 6). Check the card's lock switch is fully at LOCK. Use the Mac script rather than CHDK's own *Make card bootable* menu item, which marks the wrong partition on this layout |
 | Film colours look the same in every mode | Switch to **P** mode, and check **Auto camera colour** is on in the menu |
-| No photos when the card is in the Mac | On the autoboot layout, photos are on the **FILM** drive, not CHDKBOOT |
+| No photos when the card is in the Mac | On the A570 IS autoboot layout, photos are on the **FILM** drive, not CHDKBOOT |
+| A530 doesn't see the card at all | The A530 has no SDHC support: use an SD card of **2 GB or less**, formatted **FAT16** |
+| A530 autoboots but photos disappear / card fills up | Don't use the A570 IS two-partition layout on the A530; it can't switch to the second partition. Use one FAT16 partition (step 4B) |
 | Shots take longer to save | Expected: about 1–2 s per shot to develop the film. Set the film to **Off** to skip processing |
 | Want CHDK's own battery/space readouts back | **All CHDK settings → OSD parameters**. They're off by default because the film badge shows the same information |
 

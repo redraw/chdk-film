@@ -260,8 +260,10 @@ static inline void pack8(unsigned char *b, const int *p)
 // Developing light: the LCD is dark while the camera captures, so the blue
 // Print LED blinks instead, speeding up as the shot nears done.
 
-#if defined(CAMERA_a570)
-#define DEV_LED_REG     0xc02200C4      // Print button LED, same one debug_led() drives
+// Address of the Print LED, so the developing blink can restore its previous
+// state. Set CAM_PRINT_LED in platform_camera.h (same register debug_led() drives).
+#if defined(CAM_PRINT_LED)
+#define DEV_LED_REG     CAM_PRINT_LED
 #define DEV_LED_ON      0x46
 #endif
 

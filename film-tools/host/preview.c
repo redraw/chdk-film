@@ -1,9 +1,10 @@
-// Film preview: simulates an A570 10-bit raw frame from a BMP, runs film_apply()
-// for each stock, develops the result with a simple 2x2 binning pipeline and
-// writes one BMP per stock.
+// Film preview: simulates a 10-bit raw frame from a BMP, runs film_apply() for
+// each stock, develops the result with a simple 2x2 binning pipeline and
+// writes one BMP per stock. Two builds are made: A570 IS and A530 geometry.
 //
 //   cc -O2 -I. -o preview preview.c ../../core/film.c
 //   ./preview input.bmp outdir [grain override 0..11]
+//   ./preview_a530 input.bmp outdir [grain override 0..11]
 
 #include <math.h>
 #include <time.h>
@@ -34,7 +35,17 @@ void gui_enum_value_change(int *value, int change, int num_items)
     if (*value >= num_items) *value = 0;
 }
 
-// A570 geometry (platform/a570/platform_camera.h)
+// Sensor geometry. build.sh compiles this file twice, once per camera
+// (platform/a570/platform_camera.h and platform/a530/platform_camera.h).
+#ifdef A530
+#define ROWPIX  2672
+#define ROWS    1968
+#define AX1 12
+#define AY1 20
+#define AX2 2628
+#define AY2 1968
+#define BLACK   31
+#else
 #define ROWPIX  3152
 #define ROWS    2340
 #define AX1 38
@@ -42,6 +53,7 @@ void gui_enum_value_change(int *value, int change, int num_items)
 #define AX2 3146
 #define AY2 2338
 #define BLACK   32
+#endif
 #define WHITE   1023
 // Rough sensor white balance: what the camera would multiply R and B by in daylight
 #define WB_R    1.9

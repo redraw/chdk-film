@@ -1,6 +1,8 @@
 #!/bin/sh
-# Mark the CHDKBOOT partition of an autoboot card as bootable by writing
-# "BOOTDISK" at offset 0x40 of its boot sector (what the A570 looks for).
+# Mark the first partition of an autoboot card as bootable by writing
+# "BOOTDISK" at offset 0x40 of its boot sector (what the camera's boot loader
+# looks for). Works for the A570 IS two-partition layout and for the A530's
+# single FAT16 partition.
 #
 #   sudo film-tools/make-bootable.sh diskN
 #
@@ -17,7 +19,7 @@ esac
 
 part="${disk}s1"
 diskutil info "$disk" | grep -q 'Protocol: *Secure Digital' || { echo "$disk is not an SD card, stopping." >&2; exit 1; }
-diskutil info "$part" | grep -q 'File System Personality: *MS-DOS FAT16' || { echo "$part is not FAT16 (set up the card with two partitions first)." >&2; exit 1; }
+diskutil info "$part" | grep -q 'File System Personality: *MS-DOS FAT16' || { echo "$part is not FAT16 (format the card as FAT16 first)." >&2; exit 1; }
 
 tmp=$(mktemp -t bootsector)
 trap 'rm -f "$tmp"' EXIT

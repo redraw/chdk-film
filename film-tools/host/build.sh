@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build the host tools. film.c is copied next to the stub headers so its quoted
 # #includes resolve to the stand-ins here rather than the real CHDK headers.
-#   preview     - film looks on a simulated A570 raw frame
+#   preview     - film looks on a simulated A570 IS raw frame
+#   preview_a530 - same on a simulated A530 raw frame
 #   ui_preview  - picker / badge / developing card rendered at screen size
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
@@ -13,5 +14,6 @@ cp "$root/core/film.c" "$root/core/film.h" "$root/lib/font/font_8x16_uni.h" "$ou
 sed -i '' 's|"../../core/film.h"|"film.h"|' "$out/src/preview.c"
 cd "$out/src"
 cc -O2 -Wall -Wextra -DFILM_HOST_PREVIEW -I. -o "$out/preview" preview.c film.c host_draw.c
+cc -O2 -Wall -Wextra -DFILM_HOST_PREVIEW -DA530 -I. -o "$out/preview_a530" preview.c film.c host_draw.c
 cc -O2 -Wall -Wextra -DFILM_HOST_PREVIEW -I. -o "$out/ui_preview" ui_preview.c film.c host_draw.c
 echo "$out"

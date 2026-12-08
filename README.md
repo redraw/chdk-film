@@ -1,6 +1,6 @@
 # chdk-film
 
-A film simulator for the Canon PowerShot A570 IS, built on [CHDK](https://chdk.fandom.com/wiki/CHDK).
+A film simulator for the Canon PowerShot A570 IS and A530, built on [CHDK](https://chdk.fandom.com/wiki/CHDK).
 
 Pick a film stock and every JPEG the camera takes is developed through it: tone curve, colour response, grain and vignette. RAW (DNG or CRW) still works and is saved *before* the film look is applied, so the raw file stays clean.
 
@@ -60,7 +60,7 @@ Each shot takes a second or two longer to save while the film is developed.
 
 ![All stocks on the test scene](film-tools/preview-contact.png)
 
-*Off, Portra 400, Ektar 100, Gold 200 / Superia 400, Velvia 50, Ektachrome E100, Cinestill 800T / Tri-X 400, HP5 Plus, T-Max 100, Expired Lomo. Rendered by `film-tools/host/preview` from a synthetic scene with a simulated A570 raw frame.*
+*Off, Portra 400, Ektar 100, Gold 200 / Superia 400, Velvia 50, Ektachrome E100, Cinestill 800T / Tri-X 400, HP5 Plus, T-Max 100, Expired Lomo. Rendered by `film-tools/host/preview` from a synthetic scene with a simulated A570 IS raw frame.*
 
 ### Where it runs
 
@@ -76,16 +76,16 @@ Canon then demosaics, white-balances, sharpens and compresses the modified data 
 
 ### The raw data
 
-| | A570 IS |
-|---|---|
-| Sensor buffer | 3152 × 2340, 10-bit, packed 8 pixels per 10 bytes |
-| Colour filter | RGGB Bayer (`cfa_pattern 0x02010100`) |
-| Black / white level | 32 / 1023 |
-| Processed area | the active area (38,14)–(3146,2338), aligned to 8-pixel groups and even rows |
+| | A570 IS | A530 |
+|---|---|---|
+| Sensor buffer | 3152 × 2340, 10-bit, packed 8 pixels per 10 bytes | 2672 × 1968, same packing |
+| Colour filter | RGGB Bayer (`cfa_pattern 0x02010100`) | same |
+| Black / white level | 32 / 1023 | 31 / 1023 (platform default) |
+| Processed area | the active area (38,14)–(3146,2338), aligned to 8-pixel groups and even rows | the active area (12,20)–(2628,1968), same alignment |
 
 Only the active area is touched. The masked optical-black border is left alone so Canon's own black-level measurement isn't skewed by the film's lifted blacks or grain.
 
-The code works on **2×2 Bayer quads** (one R, two G, one B), about 1.8 million per shot. Each quad goes through the steps below. Everything is integer maths in Q12 fixed point (4096 = 1.0), since the camera's ARM946 has no floating-point unit.
+The code works on **2×2 Bayer quads** (one R, two G, one B): about 1.8 million per shot on the A570 IS, 1.27 million on the A530. Each quad goes through the steps below. Everything is integer maths in Q12 fixed point (4096 = 1.0), since the camera's ARM946 has no floating-point unit.
 
 ### 1. White balance
 
@@ -196,12 +196,12 @@ Tints are in perceptual units: 0.010 is 1% of the tonal range. To add a stock, a
 
 | | |
 |---|---|
-| Memory | 24 KB of tone tables (freed when the film is Off), 1 KB grain table, a 6 KB noise row for medium/coarse grain |
-| Time | about 12 ms on an M-series Mac. Expect about 1–2 s per shot on the camera, during which the blue Print light blinks |
+| Memory | 24 KB of tone tables (freed when the film is Off), 1 KB grain table, a 4–6 KB noise row for medium/coarse grain (A530 / A570) |
+| Time | about 12 ms (A570) / 15 ms (A530) for the same scene on an M-series Mac. Expect about 1–2 s per shot on the A570 IS, a little longer on the slower A530, during which the blue Print light blinks |
 
 ### Limitations
 
-- These are **looks inspired by** each film, tuned by eye, not colorimetric emulations measured from film scans.
+- These are **looks inspired by** each film, tuned by eye on A570 IS JPEGs, not colorimetric emulations measured from film scans. The A530's 5 MP DIGIC II pipeline renders them close but not identical; its stocks may want a small re-tune.
 - Saturation and grain neutrality depend on the grey-world white balance. A frame filled with one colour (all sky, all grass) skews it slightly. The black-and-white stocks avoid this by also switching Canon to B/W.
 - Grain is generated per 2×2 quad, so the finest grain is two sensor pixels across, and Canon's demosaic and sharpening soften it a little.
 - Burst shooting is slower, since every frame is developed.
@@ -211,11 +211,14 @@ Tints are in perceptual units: 0.010 is 1% of the tonal range. To add a stock, a
 See **[INSTALL.md](INSTALL.md)**. Short version:
 
 ```bash
+# A570 IS (1.00E or 1.01A)
 make PLATFORM=a570 PLATFORMSUB=101a DISABLE_GCC_VERSION_CHECK=1 fir
-film-tools/install-card.sh
+
+# A530 (1.00A, SD card up to 2 GB: the A530 has no SDHC support)
+make PLATFORM=a530 PLATFORMSUB=100a DISABLE_GCC_VERSION_CHECK=1 fir
 ```
 
-then mark the card bootable once with `sudo film-tools/make-bootable.sh diskN`. After that, lock the card and chdk-film starts on its own.
+then run `film-tools/install-card.sh` (or pass the volume). Mark the card bootable once with `sudo film-tools/make-bootable.sh diskN`: on the A570's two-partition card that is `CHDKBOOT`, on the A530 use a single FAT16 partition. After that, lock the card and chdk-film starts on its own.
 
 ## Development
 
@@ -223,13 +226,15 @@ then mark the card bootable once with `sudo film-tools/make-bootable.sh diskN`. 
 
 `film-tools/host` compiles the same `film.c` for the Mac:
 
-- `preview` simulates an A570 raw frame from any image and renders every stock plus a contact sheet
+- `preview` simulates an A570 IS raw frame from any image and renders every stock plus a contact sheet
+- `preview_a530` does the same with the A530's sensor geometry
 - `ui_preview` draws the picker and badge at the camera's 360×240 with CHDK's font
 
 ```bash
 film-tools/host/build.sh /tmp/filmprev
 sips -s format bmp photo.jpg --out /tmp/in.bmp
 /tmp/filmprev/preview /tmp/in.bmp /tmp/filmprev
+/tmp/filmprev/preview_a530 /tmp/in.bmp /tmp/filmprev/a530
 /tmp/filmprev/ui_preview /tmp/in.bmp /tmp/filmprev
 ```
 

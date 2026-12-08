@@ -11,7 +11,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 if [ ! -f bin/DISKBOOT.BIN ] || [ ! -f bin/PS.FIR ]; then
-    echo "No build in bin/. Run: make PLATFORM=a570 PLATFORMSUB=101a fir" >&2
+    echo "No build in bin/. Run: make PLATFORM=<camera> PLATFORMSUB=<fw> fir" >&2
+    echo "e.g. make PLATFORM=a570 PLATFORMSUB=101a fir   or   make PLATFORM=a530 PLATFORMSUB=100a fir" >&2
     exit 1
 fi
 

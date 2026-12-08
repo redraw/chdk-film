@@ -21,6 +21,7 @@ modules/exportlist.inc
 modules/module_exportlist.h
 modules/module_hashlist.c
 platform/a570/sub/101a/bin_compat.h
+platform/a530/sub/100a/bin_compat.h
 tools/code_gen
 tools/dancingbits
 tools/elf2flt/elf2flt

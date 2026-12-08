@@ -62,6 +62,7 @@
     #define CAM_HAS_FILEWRITETASK_HOOK      1
 
 //  #define REMOTE_SYNC_STATUS_LED  0xC0xxyyyy      // specifies an LED that turns on while camera waits for USB remote to sync
+    #define CAM_PRINT_LED                   0xc0220084  // blue print LED, same register debug_led() drives
 
     #define CAM_SD_OVER_IN_AF               1
     #define CAM_SD_OVER_IN_AFL              1

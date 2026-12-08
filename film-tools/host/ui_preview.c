@@ -1,6 +1,6 @@
 // Renders the film picker and shooting badge as they would
-// appear on the A570's 360x240 overlay, on top of a dimmed photo standing in
-// for the live view.
+// appear on the A570 IS / A530 360x240 overlay, on top of a dimmed photo
+// standing in for the live view.
 //
 //   ./ui_preview background.bmp outdir
 

@@ -1,5 +1,5 @@
 // Host stand-ins for the CHDK headers film.c uses, so the film pipeline can be
-// compiled and run on a Mac against a simulated A570 raw frame.
+// compiled and run on a Mac against a simulated camera raw frame.
 #ifndef FILM_HOST_H
 #define FILM_HOST_H
 
